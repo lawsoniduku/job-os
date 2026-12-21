@@ -5,7 +5,7 @@ import {PGlite} from '@electric-sql/pglite';
 import {fixtureId} from './test_support/hiringDb.js';
 import {persistVerifications} from './core/verificationWriter.js';
 
-const migration = await readFile(new URL('../supabase/migrations/20261221000000_batched_job_verification_writes.sql',import.meta.url),'utf8');
+const migration = await readFile(new URL('../supabase/migrations/20261221093022_batched_job_verification_writes.sql',import.meta.url),'utf8');
 const at = '2026-12-21T08:00:00.000Z';
 const observation = (status, checked_at=at, extra={}) => ({v:7,status,checked_at,...extra});
 
