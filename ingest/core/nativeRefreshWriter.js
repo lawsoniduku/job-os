@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto';
 import { tagJob } from './tag.js';
 
 const SOURCES = new Set(['greenhouse', 'lever', 'ashby', 'workable', 'smartrecruiters', 'teamtailor', 'breezy', 'myjobmag']);
-const COLUMNS = 'elig_signals_etag,id,source,ats_source,apply_url,title,company,location,description,country_iso,posted_at,created_at,remote,remote_type,eligibility_region,elig_signals,last_seen_at';
+// Read only the refresh decision fields. Full descriptions can be 10KB+ per row;
+// the stored source hash detects content changes, while description_bytes protects
+// the full-description/summary guard without downloading the body again.
+const COLUMNS = 'id,source,ats_source,apply_url,company,description_bytes,elig_signals,elig_signals_etag';
 const INPUTS = ['title', 'company', 'location', 'description', 'country_iso', 'remote', 'remote_type', 'eligibility_region'];
-const same = (left, right) => INPUTS.every(key => (left[key] ?? null) === (right[key] ?? null));
 const timestamp = value => Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
 const nonempty = value => String(value ?? '').trim().length > 0;
 function ownsLegacyCanonical(row, existing) {
@@ -46,9 +48,9 @@ export function createNativeRefreshWriter(db, {
           && timestamp(priorSource.updated_at) > timestamp(_source_observation.updated_at))) return { status: 'stale' };
       // RSS may carry a summary instead of the full posting. It cannot retract
       // restrictions in a previous full description by shortening or omitting it.
-      if (nonempty(existing.description) && (!nonempty(input.description)
+      if ((existing.description_bytes || 0) > 0 && (!nonempty(input.description)
         || _source_observation.description_complete === false
-        || (row.source === 'myjobmag' && input.description.length < existing.description.length))) return { status: 'partial' };
+        || (row.source === 'myjobmag' && Buffer.byteLength(input.description, 'utf8') < existing.description_bytes))) return { status: 'partial' };
       for (const key of ['location', 'country_iso', 'company']) {
         if (!nonempty(input[key]) && nonempty(existing[key])) input[key] = existing[key];
       }
@@ -57,9 +59,11 @@ export function createNativeRefreshWriter(db, {
     // Classify the merged authoritative inputs, never flags from a stale feed,
     // AI response or a shortened description. Preserve the connector's hint.
     const { _region_hint: _hint, ...tagged } = tagJob({ ...input, _region_hint });
-    const changed = !existing || !same(existing, tagged);
-    const source = { ...priorSource, fetched_at: fetchedAt,
-      hash: createHash('sha256').update(JSON.stringify(INPUTS.map(key => tagged[key] ?? null))).digest('hex') };
+    const sourceHash = createHash('sha256').update(JSON.stringify(INPUTS.map(key => tagged[key] ?? null))).digest('hex');
+    // Every current native-source row has this hash. A legacy row without one
+    // is treated as changed once, then gains the hash on this successful write.
+    const changed = !existing || priorSource.hash !== sourceHash;
+    const source = { ...priorSource, fetched_at: fetchedAt, hash: sourceHash };
     if (_source_observation.updated_at) source.updated_at = _source_observation.updated_at;
     if (_source_observation.publication_unknown) source.publication_unknown = true;
     else if (row.posted_at) delete source.publication_unknown;
