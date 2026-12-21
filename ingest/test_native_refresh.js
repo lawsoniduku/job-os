@@ -30,7 +30,7 @@ test('refreshes owned full text and flags, invalidates inference, retains indepe
  assert.equal(result.updated,1);assert.equal(saved.description,description);assert.equal(saved.company,'Example Inc');assert.equal(saved.id,existing.id);assert.equal(saved.created_at,existing.created_at);assert.equal(saved.elig_signals.infer,undefined);assert.deepEqual(saved.elig_signals.verification,verification);assert.equal(saved.elig_signals.source.changed_at,now);assert.equal(saved.eligibility_region,'US');assert.equal(hasRecentOpenEvidence(saved,Date.parse(now)),false);
 });
 test('unchanged source retains inference and change time while observation time advances',async()=>{
- const existing=stored();existing.elig_signals={...existing.elig_signals,infer:{scope:'worldwide'},source:{changed_at:'2026-10-01T00:00:00Z',fetched_at:'2026-10-18T00:00:00Z'}};
+ const existing=stored();existing.elig_signals={...existing.elig_signals,infer:{scope:'worldwide'},source:{...existing.elig_signals.source,changed_at:'2026-10-01T00:00:00Z',fetched_at:'2026-10-18T00:00:00Z'}};
  const db=fakeDb([existing]);await write(db)([role]);const saved=db.rows.get(role.apply_url);assert.deepEqual(saved.elig_signals.infer,existing.elig_signals.infer);assert.equal(saved.elig_signals.source.changed_at,existing.elig_signals.source.changed_at);assert.equal(saved.elig_signals.source.fetched_at,now);
 });
 test('batch lookup and insert avoid per-row reads for new jobs',async()=>{
