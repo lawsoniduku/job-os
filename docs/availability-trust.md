@@ -37,7 +37,7 @@ The GitHub workflow offers optional `source`, `limit` and `recheck_days` inputs 
 ```powershell
 npm run test:verification
 node --env-file=.env scripts/trust_report.js --json > trust-before.json
-node --env-file=.env ingest/check_links.js --source jobhive --limit 12000 --concurrency 24 --recheck-days 1
+node --env-file=.env ingest/check_links.js --source jobhive --limit 12000 --concurrency 24 --recheck-days 2
 node --env-file=.env scripts/trust_report.js --json > trust-after.json
 ```
 

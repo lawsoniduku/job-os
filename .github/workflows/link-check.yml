@@ -1,7 +1,7 @@
 name: Verify current job postings
 
 # Refresh current posting content and availability, not just HTTP status.
-# Unknown/blocked pages retain uncertainty labels; recheck daily.
+# Unknown/blocked pages retain uncertainty labels; recheck every two days.
 on:
   schedule:
     - cron: "30 2 * * *"    # 02:30 UTC, before the 03:00 jobhive import
@@ -19,7 +19,7 @@ on:
       recheck_days:
         description: "Recheck observations older than this many days"
         required: false
-        default: "1"
+        default: "2"
       ats_source:
         description: "Optional ATS within a source, e.g. recruitee"
         required: false
@@ -60,6 +60,6 @@ jobs:
           CHECK_SOURCE: ${{ inputs.source || '' }}
           CHECK_ATS: ${{ inputs.ats_source || '' }}
           CHECK_POSTING: ${{ inputs.posting_url || '' }}
-          RECHECK_DAYS: ${{ inputs.recheck_days || '1' }}
+          RECHECK_DAYS: ${{ inputs.recheck_days || '2' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}

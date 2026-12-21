@@ -2,7 +2,7 @@ import {ACTIVE_JOB_SOURCES} from '../../api/sourcePolicy.js';
 import {VERIFICATION_VERSION} from '../../api/postingVerification.js';
 import {publicationFilter,sourceVisibilityFilter} from '../../api/jobFreshness.js';
 
-export function verificationQuery(db,{limit=500,source=null,atsSource=null,postingUrl=null,recheckDays=1,now=Date.now()}={}) {
+export function verificationQuery(db,{limit=500,source=null,atsSource=null,postingUrl=null,recheckDays=2,now=Date.now()}={}) {
   if(source && !ACTIVE_JOB_SOURCES.includes(source)) throw new Error(`Unsupported --source: ${source}`);
   if(atsSource && !/^[a-z][a-z0-9_]{0,31}$/.test(atsSource)) throw new Error('Invalid ATS source');
   if(postingUrl) {
@@ -11,7 +11,7 @@ export function verificationQuery(db,{limit=500,source=null,atsSource=null,posti
   }
   const staleBefore=new Date(now-recheckDays*864e5).toISOString();
   let q=db.from('jobs')
-    .select('id, source, ats_source, apply_url, title, company, link_status, link_checked_at, elig_signals')
+    .select('id, source, ats_source, apply_url, title, company, link_status, link_checked_at, elig_signals, elig_signals_etag')
     .in('source',ACTIVE_JOB_SOURCES)
     .or(sourceVisibilityFilter(now))
     .or(publicationFilter(now));
