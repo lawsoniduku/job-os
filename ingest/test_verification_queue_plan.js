@@ -29,7 +29,9 @@ test('verification uses a source-scoped complete ordering index without changing
   assert.ok(nodes.some(p=>p['Index Name']==='jobs_verification_source_order_idx'));
   assert.ok(nodes.every(p=>!p['Node Type'].includes('Sort')),'the first 500 rows no longer require sorting the entire unchecked group');
   const calls=[],q={};for(const method of ['select','in','or','eq','order','limit'])q[method]=(...args)=>{calls.push([method,...args]);return q;};
-  verificationQuery({from:()=>q},{source:'jobhive'});
+  verificationQuery({from:()=>q},{source:'jobhive',now:Date.parse('2026-12-21T00:00:00Z')});
+  assert.ok(calls.some(c=>c[0]==='select'&&c[1].includes('elig_signals_etag')),'verification page includes the CAS etag');
+  assert.ok(calls.some(c=>c[0]==='or'&&c[1].includes('link_checked_at.lt.2026-12-19T00:00:00.000Z')),'default recheck interval is two days');
   assert.deepEqual(calls.filter(c=>c[0]==='order').map(c=>c[1]),['link_checked_at','id']);
   assert.ok(calls.some(c=>c[0]==='or'&&c[1].includes(`verification->>v.neq.${VERIFICATION_VERSION}`)));
  }finally{await db.close();}

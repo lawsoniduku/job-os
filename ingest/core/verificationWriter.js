@@ -14,7 +14,7 @@ export async function persistVerifications(db, rows, {
       const row = queue.shift();
       const result = await updateJobSignals(db,row.id,current=>({...current,
         verification:mergePostingObservation(current.verification,row.verification)}), {
-        snapshot:{id:row.id,elig_signals:row.elig_signals},attempts,sleep,
+        snapshot:{id:row.id,elig_signals:row.elig_signals,elig_signals_etag:row.elig_signals_etag},attempts,sleep,
         patch:(_latest,signals)=>({link_status:signals.verification.status || row.status,
           link_checked_at:signals.verification.checked_at || now()}),
       });
