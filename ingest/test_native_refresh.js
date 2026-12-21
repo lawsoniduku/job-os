@@ -8,18 +8,20 @@ import { hasRecentOpenEvidence } from '../api/jobFreshness.js';
 const now='2026-10-19T20:00:00.000Z';
 const role={title:'People Analyst',company:'Example',location:'Remote',description:'We hire worldwide. '+ 'Analyse people data. '.repeat(20),source:'lever',ats_source:'lever',apply_url:'https://jobs.lever.co/example/123',posted_at:'2026-09-01T00:00:00Z',created_at:'2026-09-01T00:00:00Z',remote:true};
 const clone=structuredClone;
+const INPUTS=['title','company','location','description','country_iso','remote','remote_type','eligibility_region'];
+const sourceHash=row=>createHash('sha256').update(JSON.stringify(INPUTS.map(key=>row[key]??null))).digest('hex');
 const canonicalRole={...role,title:'Graduate Customer Success Manager',company:'Canonical',source:'greenhouse',ats_source:'greenhouse',apply_url:'https://job-boards.greenhouse.io/canonical/jobs/6103331',location:'Home based - Worldwide'};
 function fakeDb(initial=[],{onUpdate,onInsert,failReads=false,failWrites=false}={}) {
  const rows=new Map(initial.map(row=>[row.apply_url,clone(row)])); let reads=0,writes=0;
  return {rows,get reads(){return reads;},get writes(){return writes;},from(){let filters=[],patch,batch,projection;
  const matches=row=>filters.every(([key,value,op])=>op==='in'?value.includes(row[key]):key==='elig_signals_etag'?etag(row)===value:key==='elig_signals'&&value!==null?JSON.stringify(row[key])===value:(row[key]??null)===value);
- const execute=async()=>{if(!patch&&!batch){reads++;return{data:failReads?null:[...rows.values()].filter(matches).map(row=>projection?Object.fromEntries(projection.split(',').map(key=>[key,key==='elig_signals_etag'?etag(row):clone(row[key])])):clone(row)),error:failReads?{message:'network'}:null};}writes++;if(failWrites)return{error:{message:'write failed'}};
+ const execute=async()=>{if(!patch&&!batch){reads++;return{data:failReads?null:[...rows.values()].filter(matches).map(row=>projection?Object.fromEntries(projection.split(',').map(key=>[key,key==='elig_signals_etag'?etag(row):key==='description_bytes'?Buffer.byteLength(row.description||'','utf8'):clone(row[key])])):clone(row)),error:failReads?{message:'network'}:null};}writes++;if(failWrites)return{error:{message:'write failed'}};
  if(batch){onInsert?.(rows,batch);const data=[];for(const item of batch){if(rows.has(item.apply_url))continue;const row={...clone(item),id:'new-'+rows.size};rows.set(row.apply_url,row);data.push({id:row.id,apply_url:row.apply_url});}return{data,error:null};}
  onUpdate?.(rows,patch);const row=[...rows.values()].find(matches);if(!row)return{data:[],error:null};Object.assign(row,clone(patch));return{data:[{id:row.id}],error:null};};
  const q={select(value){projection=value;return q;},eq(k,v){filters.push([k,v]);return q;},is(k,v){filters.push([k,v]);return q;},in(k,v){filters.push([k,v,'in']);return q;},update(p){patch=p;return q;},upsert(b){batch=b;return q;},async maybeSingle(){const r=await execute();return{...r,data:r.data?.[0]||null};},then(a,b){return execute().then(a,b);}};return q;}};
 }
 const write=(db,opts={})=>createNativeRefreshWriter(db,{now:()=>now,sleep:async()=>{},...opts});
-const stored=(patch={})=>({...tagJob(role),id:'existing',last_seen_at:'2026-10-18T00:00:00Z',...patch});
+const stored=(patch={})=>{const tagged=tagJob(role);return{...tagged,id:'existing',last_seen_at:'2026-10-18T00:00:00Z',elig_signals:{...tagged.elig_signals,source:{...(tagged.elig_signals.source||{}),hash:sourceHash(tagged)}},...patch};};
 test('refreshes owned full text and flags, invalidates inference, retains independent proof but makes it stale',async()=>{
  const verification={v:4,status:'ok',checked_at:'2026-10-19T19:00:00Z'};
  const existing=stored();existing.elig_signals={...existing.elig_signals,infer:{scope:'worldwide'},verification};
