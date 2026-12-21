@@ -210,6 +210,7 @@ async function run() {
   console.log(`\n🔗 LINK CHECK${dryRun ? " (DRY RUN)" : ""} — batch ${LIMIT}, recheck older than ${RECHECK_DAYS}d`);
   await assertLivenessColumns();
   let checked = 0, written = 0, deferred = 0;
+  let persistenceRpcCalls = 0, persistenceConflictRetries = 0, persistenceFailedBatches = 0;
   const by = { ok: 0, dead: 0, unknown: 0 };
   const diagnostics={};
   const deadline = Date.now() + 44 * 60 * 1000;
@@ -235,7 +236,11 @@ async function run() {
     const outcome = dryRun ? { saved: 0, failedIds: [] } : await persistVerifications(supabase, results);
     const count = outcome.saved;
     written += count;
+    persistenceRpcCalls += outcome.rpcCalls || 0;
+    persistenceConflictRetries += outcome.conflictRetries || 0;
+    persistenceFailedBatches += outcome.failedBatches || 0;
     if (outcome.failedIds.length) console.error(`Verification persistence exhausted retries for ${outcome.failedIds.length} rows; these remain due for recheck.`);
+    console.log(`Persisted ${count}/${results.length} verification results via ${outcome.rpcCalls || 0} RPC call(s); conflict retries: ${outcome.conflictRetries || 0}, failed batches: ${outcome.failedBatches || 0}`);
     console.log(`Checked ${checked}/${LIMIT}: ${by.ok} current, ${by.dead} closed/non-vacancies, ${by.unknown} unverified`);
     if (dryRun || count !== results.length || process.exitCode) {
       if (!dryRun) process.exitCode=1;
@@ -245,7 +250,7 @@ async function run() {
     // due. Stop rather than spin through the same due page or fake a check.
     if(deferred || postingUrl)break;
   }
-  console.log(`Verification complete: ${checked} checked, ${written} saved, ${deferred} deferred without advancing check metadata. Unverified listings remain available with uncertainty labels.`);
+  console.log(`Verification complete: ${checked} checked, ${written} saved, ${deferred} deferred; ${persistenceRpcCalls} persistence RPC calls, ${persistenceConflictRetries} conflict retries, ${persistenceFailedBatches} failed batches. Deferred rows retain their prior check metadata; unverified listings remain available with uncertainty labels.`);
   printVerificationSummary(diagnostics);
   console.log("");
 }
