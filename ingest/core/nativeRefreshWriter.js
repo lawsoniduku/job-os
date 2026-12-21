@@ -5,7 +5,7 @@ const SOURCES = new Set(['greenhouse', 'lever', 'ashby', 'workable', 'smartrecru
 // Read only the refresh decision fields. Full descriptions can be 10KB+ per row;
 // the stored source hash detects content changes, while description_bytes protects
 // the full-description/summary guard without downloading the body again.
-const COLUMNS = 'id,source,ats_source,apply_url,company,description_bytes,elig_signals,elig_signals_etag';
+const COLUMNS = 'id,source,ats_source,apply_url,company,location,country_iso,posted_at,description_bytes,elig_signals,elig_signals_etag';
 const INPUTS = ['title', 'company', 'location', 'description', 'country_iso', 'remote', 'remote_type', 'eligibility_region'];
 const timestamp = value => Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
 const nonempty = value => String(value ?? '').trim().length > 0;
